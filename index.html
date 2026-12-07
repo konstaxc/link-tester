@@ -89,6 +89,10 @@
   .check { display:flex; gap:10px; align-items:flex-start; margin-top:12px; font-size:15px; cursor:pointer; }
   .check input { width:20px; height:20px; margin:1px 0 0; flex:0 0 auto; accent-color:var(--accent); }
   .check small { display:block; color:var(--muted); font-size:13px; }
+  .need { display:inline-block; font-size:12px; font-weight:600; border-radius:6px; padding:0 6px; margin-left:4px; vertical-align:1px; }
+  .need.yes { background:hsla(140,60%,45%,var(--a)); color:hsl(140,45%,var(--kl)); }
+  .need.no { background:hsla(0,0%,50%,var(--a)); color:var(--muted); }
+  .need.opt { background:hsla(30,90%,55%,var(--a)); color:hsl(30,55%,var(--kl)); }
   .out { font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all; overflow-wrap:anywhere; white-space:pre-wrap; margin:0; }
   .warn { background:var(--warnbg); color:var(--warn); border-radius:10px; padding:8px 10px; font-size:14px; margin-top:10px; }
   .expect { margin:0; padding-left:0; list-style:none; }
@@ -157,10 +161,10 @@
     </div>
 
     <div class="card">
-      <label class="check"><input type="checkbox" id="g-dlv" checked><span>deep_link_value — страница для приложения<small>Его приложение читает при отложенном переходе (после установки) и при открытии по OneLink.</small></span></label>
-      <label class="check" id="row-afdp"><input type="checkbox" id="g-afdp"><span id="afdp-text">af_dp — запасное открытие схемой</span></label>
-      <label class="check"><input type="checkbox" id="g-force" checked><span>af_force_deeplink=true<small>Нужен iOS: без него Safari не откроет приложение схемой и отправит в App Store.</small></span></label>
-      <label class="check"><input type="checkbox" id="g-rt"><span>Ретаргет: is_retargeting=true<small>Для кампаний на тех, у кого приложение уже есть. Новые установки всё равно засчитываются как обычные, переустановки — только если у партнёра включена реатрибуция.</small></span></label>
+      <label class="check"><input type="checkbox" id="g-dlv" checked><span id="dlv-text"></span></label>
+      <label class="check"><input type="checkbox" id="g-afdp"><span id="afdp-text"></span></label>
+      <label class="check"><input type="checkbox" id="g-force" checked><span id="force-text"></span></label>
+      <label class="check"><input type="checkbox" id="g-rt"><span id="rt-text"></span></label>
       <div class="row" id="row-rw"><label class="cap" for="g-rw">Окно ре-энгейджмента</label><input type="text" id="g-rw" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
     </div>
 
@@ -173,7 +177,7 @@
         <div class="row">
           <label class="cap" for="g-tag">Метка теста (af_sub1)</label>
           <div class="two"><input type="text" id="g-tag" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="g-newtag" style="min-height:0">Новая</button></div>
-          <p class="hint">По ней проверка находится в сырых данных AF. На каждую попытку — новая метка.</p>
+          <p class="hint">По ней установку видно в AF (группировка «Sub param 1»). На каждую попытку — новая метка.</p>
         </div>
       </div>
     </div>
@@ -359,7 +363,7 @@
   var SITE_HOSTS = ['realty.yandex.ru', 'realty.ya.ru'];
   var GKEY = 'link_tester_gen_v1';
   var DEF = { mode: 'onelink', plat: 'android', domain: 'realty.onelink.me', tpl: 'OKvM', page: '',
-              dlv: true, afdp: false, force: true, rt: false, rw: '30d', pid: 'dev_test', c: 'link_test' };
+              dlv: true, afdp: false, force: true, rt: false, rw: '30d', pid: 'performance_test', c: 'link_test' };
 
   function newTag() {
     var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -378,7 +382,7 @@
 
   function restore() {
     var s = DEF;
-    try { var saved = JSON.parse(localStorage.getItem(GKEY)); if (saved) s = Object.assign({}, DEF, saved); } catch (e) {}
+    try { var saved = JSON.parse(localStorage.getItem(GKEY)); if (saved) { if (saved.pid === 'dev_test') delete saved.pid; s = Object.assign({}, DEF, saved); } } catch (e) {}
     setRadio('mode', s.mode); setRadio('plat', s.plat);
     $('g-domain').value = s.domain; $('g-tpl').value = s.tpl; $('g-page').value = s.page;
     $('g-dlv').checked = s.dlv; $('g-afdp').checked = s.afdp; $('g-force').checked = s.force;
@@ -401,7 +405,7 @@
     var spl = s.mode === 'spl';
     var page = parsePage(s.page);
     var params = [];
-    params.push(['pid', s.pid || 'dev_test']);
+    params.push(['pid', s.pid || 'performance_test']);
     params.push(['c', s.c || 'link_test']);
     if (s.tag) params.push(['af_sub1', s.tag]);
     if (s.rt) {
@@ -449,14 +453,41 @@
     return items;
   }
 
+  // Подписи к параметрам: [название, нужен ли, пояснение] — свои для OneLink и SPL
+  var NEED = { yes: 'нужен', no: 'не нужен', opt: 'по ситуации' };
+  var HINTS = {
+    onelink: {
+      dlv: ['deep_link_value — какую страницу показать', 'yes',
+        'Это не ссылка для перехода, а данные для приложения. Приложение открылось → получает адрес от AppsFlyer → показывает эту страницу. Работает и когда приложение уже стоит, и при первом запуске после установки.'],
+      afdp: ['af_dp — запасной способ открыть приложение', 'no',
+        'Обычно приложение открывает сам тап: домен realty.onelink.me привязан к приложению (Universal Link на iOS, App Link на Android). Если не вышло — Samsung, браузеры соцсетей — AF открывает схему ' + OL_DP + ' из шаблона. Она подставится сама, писать не нужно: своя перебьёт шаблон.'],
+      force: ['af_force_deeplink=true — пустить запасной способ на iOS', 'yes',
+        'Если на iOS Universal Link не сработал, без этого параметра Safari не откроет приложение схемой и уведёт в App Store. Шаблон его не добавляет — только в ссылке.'],
+      rt: ['is_retargeting=true — ретаргет', 'opt',
+        'Только для кампаний на тех, у кого приложение уже есть. Для тестов выключить.']
+    },
+    spl: {
+      dlv: ['deep_link_value — какую страницу показать после установки', 'yes',
+        'Это не ссылка для перехода, а данные для приложения. После установки при первом запуске приложение получает адрес от AppsFlyer и показывает эту страницу. Открыть установленное приложение этот параметр не может — для этого af_dp.'],
+      afdp: ['af_dp — открыть уже установленное приложение', 'yes',
+        'Тап идёт по app.appsflyer.com — этот домен не привязан к приложению, поэтому сам тап приложение не откроет, что бы ни лежало в deep_link_value. Открыть его AF может только схемой из af_dp: ' + SCHEME + 'хост/путь страницы, собирается сам. Без него — стор, кнопка «Открыть» и главный экран.'],
+      force: ['af_force_deeplink=true — пустить схему на iOS', 'yes',
+        'Без него Safari не откроет приложение схемой и уведёт в App Store. На Android не мешает.'],
+      rt: ['is_retargeting=true — ретаргет', 'opt',
+        'Только для кампаний на тех, у кого приложение уже есть. Для тестов выключить.']
+    }
+  };
+
   function renderGen() {
     var s = state(), spl = s.mode === 'spl';
     $('row-platform').hidden = !spl;
     $('row-onelink').hidden = spl;
     $('row-rw').hidden = !s.rt;
-    $('afdp-text').innerHTML = spl
-      ? 'af_dp — открыть установленное приложение схемой<small>В SPL только он открывает уже установленное приложение, сразу на странице (' + esc(SCHEME) + 'хост/путь). Без него — стор и главный экран. На отложенный переход после установки не влияет: там работает deep_link_value.</small>'
-      : 'af_dp — запасное открытие схемой<small>Подставит стандартный ' + esc(OL_DP) + '. Он уже задан в шаблоне, так что обычно не нужен. Страницу задаёт deep_link_value.</small>';
+    var H = HINTS[spl ? 'spl' : 'onelink'];
+    ['dlv', 'afdp', 'force', 'rt'].forEach(function (k) {
+      var h = H[k];
+      $(k + '-text').innerHTML = esc(h[0]) + ' <span class="need ' + h[1] + '">' + NEED[h[1]] + '</span><small>' + esc(h[2]) + '</small>';
+    });
     var r = build(s);
     $('g-out').innerHTML = highlight(r.url);
     $('g-open').href = r.url;
