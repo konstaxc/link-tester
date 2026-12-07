@@ -179,6 +179,11 @@
           <div class="two"><input type="text" id="g-tag" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="g-newtag" style="min-height:0">Новая</button></div>
           <p class="hint">По ней установку видно в AF (группировка «Sub param 1»). На каждую попытку — новая метка.</p>
         </div>
+        <div class="row two">
+          <div><label class="cap" for="g-gaid">GAID Android</label><input type="text" id="g-gaid" placeholder="необязательно" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div><label class="cap" for="g-idfa">IDFA iOS</label><input type="text" id="g-idfa" placeholder="необязательно" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        </div>
+        <p class="hint">Рекламный ID тестового телефона, как в AF → Test devices. AF советует добавлять его в тестовую ссылку: так клик точно свяжется с телефоном. Хранится только в этом браузере.</p>
       </div>
     </div>
 
@@ -200,9 +205,11 @@
     <h2>Один раз перед тестами</h2>
     <div class="card">
       <ol class="steps">
-        <li>Зарегистрировать оба телефона в AF как тестовые устройства (Settings → Test devices). Без этого переустановка в течение 90 дней не считается новой установкой: AF не свяжет клик, приложение не получит ссылку.</li>
-        <li>Android: в Test devices — рекламный идентификатор (GAID). Взять его проще всего из приложения My Device ID by AppsFlyer.</li>
-        <li>iOS: поставить My Device ID by AppsFlyer, в запросе отслеживания нажать «Разрешить» и зарегистрировать IDFA. В самой Недвижимости тоже всегда «Разрешить»: тест идёт как пользователь, давший согласие.</li>
+        <li>Оба телефона зарегистрированы в AF как тестовые (Settings → Test devices): Android — GAID, iOS — IDFA. Тогда каждая переустановка считается новой установкой.</li>
+        <li>ID в AF совпадает с телефоном. Android: Настройки → Google → Реклама (на новых — Конфиденциальность → Реклама). iOS: приложение My Device ID by AppsFlyer. После сброса рекламного ID телефон надо регистрировать заново.</li>
+        <li>iOS: в Недвижимости разрешено отслеживание (Настройки → Конфиденциальность → Отслеживание). Без этого у AF нет IDFA и телефон не узнаётся как тестовый.</li>
+        <li>Проверка, что всё работает: AF → Settings → SDK Integration Tests → Non-Organic Installs test. Мастер даст ссылку; удалить приложение, пройти по ней, установить, открыть — установка должна стать не органической.</li>
+        <li>На тестовом телефоне ретаргет (is_retargeting) в ссылках не включать: такие установки AF считает новыми, а ретаргет-клик к новой установке может не привязаться — будет органика.</li>
       </ol>
     </div>
 
@@ -218,12 +225,12 @@
     <h2>Отложенный диплинк (приложения нет)</h2>
     <div class="card">
       <ol class="steps">
-        <li>Удалить приложение. Новая метка af_sub1 на каждую попытку.</li>
+        <li>Удалить приложение. Новая метка af_sub1 на каждую попытку, ретаргет выключен, GAID/IDFA заполнены.</li>
         <li>Ссылка без незаполненных макросов ({google_aid}, {ios_ifa}, {logid}…) — в генераторе их нет.</li>
         <li>«Открыть» здесь, в Safari или Chrome. Встроенный браузер мессенджера («Отправить себе») — отдельная проверка, после того как штатный сценарий заработал.</li>
         <li>Стор → установка → первый запуск, всё в течение 15 минут после тапа.</li>
         <li>iOS: на первом запуске сразу ответить на запрос отслеживания. SDK отправляет данные в AF только после ответа, а приложение ждёт ссылку 8 секунд — если замешкаться, может открыться главный экран.</li>
-        <li>Итог сверить в сырых данных AF по метке af_sub1: установка не органическая.</li>
+        <li>Итог через 30–60 минут: в AF по метке (группировка «Sub param 1») должна быть установка, не органическая.</li>
       </ol>
     </div>
   </section>
@@ -363,7 +370,7 @@
   var SITE_HOSTS = ['realty.yandex.ru', 'realty.ya.ru'];
   var GKEY = 'link_tester_gen_v1';
   var DEF = { mode: 'onelink', plat: 'android', domain: 'realty.onelink.me', tpl: 'OKvM', page: '',
-              dlv: true, afdp: false, force: true, rt: false, rw: '30d', pid: 'performance_test', c: 'link_test' };
+              dlv: true, afdp: false, force: true, rt: false, rw: '30d', pid: 'performance_test', c: 'link_test', gaid: '', idfa: '' };
 
   function newTag() {
     var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
@@ -377,7 +384,8 @@
     return { mode: radio('mode'), plat: radio('plat'), domain: $('g-domain').value.trim(), tpl: $('g-tpl').value.trim(),
              page: $('g-page').value.trim(), dlv: $('g-dlv').checked, afdp: $('g-afdp').checked, force: $('g-force').checked,
              rt: $('g-rt').checked, rw: $('g-rw').value.trim(),
-             pid: $('g-pid').value.trim(), c: $('g-c').value.trim(), tag: $('g-tag').value.trim() };
+             pid: $('g-pid').value.trim(), c: $('g-c').value.trim(), tag: $('g-tag').value.trim(),
+             gaid: $('g-gaid').value.trim().toLowerCase(), idfa: $('g-idfa').value.trim().toUpperCase() };
   }
 
   function restore() {
@@ -388,6 +396,7 @@
     $('g-dlv').checked = s.dlv; $('g-afdp').checked = s.afdp; $('g-force').checked = s.force;
     $('g-rt').checked = s.rt; $('g-rw').value = s.rw;
     $('g-pid').value = s.pid; $('g-c').value = s.c; $('g-tag').value = newTag();
+    $('g-gaid').value = s.gaid; $('g-idfa').value = s.idfa;
   }
 
   function persist(s) { var c = Object.assign({}, s); delete c.tag; try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch (e) {} }
@@ -408,6 +417,9 @@
     params.push(['pid', s.pid || 'performance_test']);
     params.push(['c', s.c || 'link_test']);
     if (s.tag) params.push(['af_sub1', s.tag]);
+    // ID тестового телефона: в SPL — только своей платформы, в OneLink — оба (AF берёт нужный по устройству)
+    if (s.gaid && (!spl || s.plat === 'android')) params.push(['advertising_id', s.gaid]);
+    if (s.idfa && (!spl || s.plat === 'ios')) params.push(['idfa', s.idfa]);
     if (s.rt) {
       params.push(['is_retargeting', 'true']);
       if (s.rw) params.push(['af_reengagement_window', s.rw]);
