@@ -6,12 +6,20 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Проверка ссылок</title>
 <style>
-  :root { --bg:#f6f6f4; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#dcdcd6; --accent:#1f6feb; --bad:#c4321c; }
-  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1f1f1d; --text:#ececea; --muted:#9a9a94; --line:#3a3a35; --accent:#4c8dff; --bad:#f0705b; } }
+  :root { --bg:#f6f6f4; --card:#fff; --text:#1d1d1b; --muted:#6b6b66; --line:#dcdcd6; --accent:#1f6feb; --bad:#c4321c; --warnbg:#fff4d6; --warn:#7a5a00; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#141413; --card:#1f1f1d; --text:#ececea; --muted:#9a9a94; --line:#3a3a35; --accent:#4c8dff; --bad:#f0705b; --warnbg:#3a3220; --warn:#f0d48a; } }
   * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
   html, body { margin:0; background:var(--bg); color:var(--text); font:16px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
   main { width:100%; max-width:960px; margin:0 auto; padding:max(16px, env(safe-area-inset-top)) max(14px, env(safe-area-inset-right)) 40px max(14px, env(safe-area-inset-left)); }
   h1 { font-size:20px; margin:4px 0 12px; }
+
+  /* Вкладки */
+  .tabs { display:grid; grid-template-columns:1fr 1fr; gap:4px; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:12px; margin:0 0 14px; }
+  .tabs a { display:block; text-align:center; padding:9px 8px; border-radius:9px; text-decoration:none; color:var(--muted); font-weight:600; font-size:15px; }
+  .tabs a[aria-selected="true"] { background:var(--accent); color:#fff; }
+  .panel[hidden] { display:none; }
+
   /* Поле = прозрачный textarea поверх <pre> с подсветкой; шрифт, отступы и переносы у них одинаковые */
   .field { position:relative; background:var(--card); border-radius:12px; }
   .field textarea, .field pre {
@@ -41,52 +49,185 @@
   .hl-p.c5 { background:hsla(180,60%,45%,var(--a)); --k:hsl(180,35%,var(--kl)); }
   :root { --a:.13; --kl:38%; }
   @media (prefers-color-scheme: dark) { :root { --a:.2; --kl:72%; } }
+
   .buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:12px 0 6px; }
-  button { font:inherit; font-size:16px; font-weight:600; min-height:48px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; padding:10px 12px; }
-  button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
-  button:active { transform:scale(.98); }
+  button, .btn { font:inherit; font-size:16px; font-weight:600; min-height:48px; border-radius:12px; border:1px solid var(--line); background:var(--card); color:var(--text); cursor:pointer; padding:10px 12px; }
+  .btn { display:flex; align-items:center; justify-content:center; text-align:center; text-decoration:none; }
+  button.primary, .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+  button:active, .btn:active { transform:scale(.98); }
+  button.share { width:100%; margin-bottom:6px; }
+  #g-share[hidden] + #g-totest { grid-column:1 / -1; }
   .msg { min-height:20px; font-size:14px; color:var(--bad); margin:4px 0 0; }
+  .hint { font-size:13px; color:var(--muted); margin:6px 0 0; }
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; margin:22px 0 8px; }
-  ul { list-style:none; margin:0; padding:0; }
-  li { display:flex; gap:8px; align-items:stretch; margin-bottom:8px; }
-  li a {
+  ul.history { list-style:none; margin:0; padding:0; }
+  ul.history li { display:flex; gap:8px; align-items:stretch; margin-bottom:8px; }
+  ul.history li a {
     flex:1; min-width:0; display:block; text-decoration:none; color:var(--text);
     background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 12px;
     font:13px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all;
   }
-  li a span { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
-  li button { flex:0 0 auto; min-height:0; font-size:13px; font-weight:500; padding:6px 10px; }
+  ul.history li a span { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+  ul.history li button { flex:0 0 auto; min-height:0; font-size:13px; font-weight:500; padding:6px 10px; }
   .empty { color:var(--muted); font-size:14px; }
+
+  /* Генератор */
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:12px; margin-bottom:12px; }
+  .seg { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; gap:4px; padding:3px; border:1px solid var(--line); border-radius:10px; }
+  .seg input { position:absolute; opacity:0; pointer-events:none; }
+  .seg label { text-align:center; padding:8px 6px; border-radius:8px; font-weight:600; font-size:15px; color:var(--muted); cursor:pointer; }
+  .seg input:checked + label { background:var(--accent); color:#fff; }
+  .seg input:focus-visible + label { outline:2px solid var(--accent); outline-offset:1px; }
+  .row { margin-top:12px; }
+  .row label.cap { display:block; font-size:13px; color:var(--muted); font-weight:600; margin-bottom:4px; }
+  .row input[type=text], .row select {
+    width:100%; font:16px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; padding:10px; border-radius:10px;
+    border:1px solid var(--line); background:var(--bg); color:var(--text);
+  }
+  .row input[type=text]:focus, .row select:focus { outline:2px solid var(--accent); outline-offset:1px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .check { display:flex; gap:10px; align-items:flex-start; margin-top:12px; font-size:15px; cursor:pointer; }
+  .check input { width:20px; height:20px; margin:1px 0 0; flex:0 0 auto; accent-color:var(--accent); }
+  .check small { display:block; color:var(--muted); font-size:13px; }
+  .out { font:13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; word-break:break-all; overflow-wrap:anywhere; white-space:pre-wrap; margin:0; }
+  .warn { background:var(--warnbg); color:var(--warn); border-radius:10px; padding:8px 10px; font-size:14px; margin-top:10px; }
+  .expect { margin:0; padding-left:0; list-style:none; }
+  .expect li { margin:0 0 10px; font-size:15px; }
+  .expect b { display:block; font-size:13px; color:var(--muted); text-transform:uppercase; letter-spacing:.03em; }
+  ol.steps { margin:0; padding-left:20px; font-size:15px; }
+  ol.steps li { margin-bottom:6px; }
 </style>
 </head>
 <body>
 <main>
   <h1>Проверка ссылок</h1>
 
-  <div class="field">
-    <pre id="hl" aria-hidden="true"></pre>
-    <textarea id="url" rows="3" placeholder="Вставь ссылку: https://… или app://…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
-  </div>
+  <nav class="tabs" role="tablist">
+    <a href="#test" role="tab" id="tab-test" aria-selected="true">Проверка</a>
+    <a href="#gen" role="tab" id="tab-gen" aria-selected="false">Генератор</a>
+  </nav>
 
-  <div class="buttons">
-    <button id="go" class="primary">Перейти</button>
-    <button id="pasteGo">Вставить и перейти</button>
-  </div>
-  <p class="msg" id="msg"></p>
+  <!-- ===== Проверка ===== -->
+  <section class="panel" id="panel-test" role="tabpanel">
+    <div class="field">
+      <pre id="hl" aria-hidden="true"></pre>
+      <textarea id="url" rows="3" placeholder="Вставь ссылку: https://… или app://…" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+    </div>
 
-  <h2>Последние ссылки</h2>
-  <ul id="history"></ul>
+    <div class="buttons">
+      <!-- Настоящая ссылка, а не переход из JS: Universal Links и App Links срабатывают только от тапа пользователя -->
+      <a id="go" class="btn primary" href="#">Перейти</a>
+      <button id="paste">Вставить</button>
+    </div>
+    <button id="share" class="share" hidden>Отправить себе и открыть там</button>
+    <p class="msg" id="msg"></p>
+    <p class="hint">Переход — только тапом по ссылке, как в объявлении: так работают Universal Links и App Links. Переход из скрипта (без тапа) телефон открывает в браузере или сторе, а не в приложении.</p>
+    <p class="hint">Сначала проверяй здесь, в Safari или Chrome. Когда штатный сценарий работает, переход из соцсети, мессенджера или письма — «Отправить себе», выбери Telegram, VK или почту и тапни ссылку там: у каждого приложения свой встроенный браузер, и диплинки в нём могут ломаться.</p>
+
+    <h2>Последние ссылки</h2>
+    <ul class="history" id="history"></ul>
+  </section>
+
+  <!-- ===== Генератор ===== -->
+  <section class="panel" id="panel-gen" role="tabpanel" hidden>
+    <div class="card">
+      <div class="seg" role="radiogroup" aria-label="Тип ссылки">
+        <input type="radio" name="mode" id="m-ol" value="onelink" checked><label for="m-ol">OneLink</label>
+        <input type="radio" name="mode" id="m-spl" value="spl"><label for="m-spl">SPL</label>
+      </div>
+
+      <div class="row" id="row-platform">
+        <label class="cap">Платформа (SPL — отдельная ссылка на каждую)</label>
+        <div class="seg" role="radiogroup" aria-label="Платформа">
+          <input type="radio" name="plat" id="p-and" value="android" checked><label for="p-and">Android</label>
+          <input type="radio" name="plat" id="p-ios" value="ios"><label for="p-ios">iOS</label>
+        </div>
+      </div>
+
+      <div class="row two" id="row-onelink" style="grid-template-columns:2fr 1fr">
+        <div><label class="cap" for="g-domain">Домен OneLink</label><input type="text" id="g-domain" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        <div><label class="cap" for="g-tpl">Шаблон</label><input type="text" id="g-tpl" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+      </div>
+
+      <div class="row">
+        <label class="cap" for="g-page">Страница на сайте, куда вести</label>
+        <input type="text" id="g-page" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://realty.yandex.ru/…">
+        <p class="hint">Из неё собираются deep_link_value (адрес для приложения) и, в SPL, af_dp со схемой yandexrealty://. Пусто — откроется главный экран.</p>
+      </div>
+    </div>
+
+    <div class="card">
+      <label class="check"><input type="checkbox" id="g-dlv" checked><span>deep_link_value — страница для приложения<small>Его приложение читает при отложенном переходе (после установки) и при открытии по OneLink.</small></span></label>
+      <label class="check" id="row-afdp"><input type="checkbox" id="g-afdp"><span id="afdp-text">af_dp — запасное открытие схемой</span></label>
+      <label class="check"><input type="checkbox" id="g-force" checked><span>af_force_deeplink=true<small>Нужен iOS: без него Safari не откроет приложение схемой и отправит в App Store.</small></span></label>
+      <label class="check"><input type="checkbox" id="g-rt"><span>Ретаргет: is_retargeting=true<small>Для кампаний на тех, у кого приложение уже есть. Новые установки всё равно засчитываются как обычные, переустановки — только если у партнёра включена реатрибуция.</small></span></label>
+      <div class="row" id="row-rw"><label class="cap" for="g-rw">Окно ре-энгейджмента</label><input type="text" id="g-rw" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+    </div>
+
+    <div class="card">
+      <div id="row-test">
+        <div class="row two" style="margin-top:0">
+          <div><label class="cap" for="g-pid">Источник (pid)</label><input type="text" id="g-pid" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+          <div><label class="cap" for="g-c">Кампания (c)</label><input type="text" id="g-c" autocapitalize="off" autocorrect="off" spellcheck="false"></div>
+        </div>
+        <div class="row">
+          <label class="cap" for="g-tag">Метка теста (af_sub1)</label>
+          <div class="two"><input type="text" id="g-tag" autocapitalize="off" autocorrect="off" spellcheck="false"><button type="button" id="g-newtag" style="min-height:0">Новая</button></div>
+          <p class="hint">По ней проверка находится в сырых данных AF. На каждую попытку — новая метка.</p>
+        </div>
+      </div>
+    </div>
+
+    <h2>Ссылка</h2>
+    <div class="card"><pre class="out" id="g-out"></pre><div id="g-warn"></div></div>
+    <div class="buttons">
+      <a id="g-open" class="btn primary" href="#">Открыть</a>
+      <button id="g-copy">Копировать</button>
+    </div>
+    <div class="buttons" style="margin-top:0">
+      <button id="g-share" hidden>Отправить себе</button>
+      <button id="g-totest">В «Проверку»</button>
+    </div>
+    <p class="hint">«Открыть» — настоящий тап по ссылке, как в объявлении в браузере. Для перехода из соцсети, мессенджера или письма — «Отправить себе» и тап по ссылке уже там.</p>
+
+    <h2>Чего ждать</h2>
+    <div class="card"><ul class="expect" id="g-expect"></ul></div>
+
+    <h2>Один раз перед тестами</h2>
+    <div class="card">
+      <ol class="steps">
+        <li>Зарегистрировать оба телефона в AF как тестовые устройства (Settings → Test devices). Без этого переустановка в течение 90 дней не считается новой установкой: AF не свяжет клик, приложение не получит ссылку.</li>
+        <li>Android: в Test devices — рекламный идентификатор (GAID). Взять его проще всего из приложения My Device ID by AppsFlyer.</li>
+        <li>iOS: поставить My Device ID by AppsFlyer, в запросе отслеживания нажать «Разрешить» и зарегистрировать IDFA. В самой Недвижимости тоже всегда «Разрешить»: тест идёт как пользователь, давший согласие.</li>
+      </ol>
+    </div>
+
+    <h2>Обычный диплинк (приложение есть)</h2>
+    <div class="card">
+      <ol class="steps">
+        <li>Приложение установлено и хотя бы раз открыто.</li>
+        <li>«Открыть» здесь, в Safari или Chrome → приложение должно открыться сразу на нужной странице.</li>
+        <li>Повторять можно сколько угодно. В статистике AF новый возврат пользователя на том же телефоне засчитывается не чаще раза в 5 дней, но на открытие страницы это не влияет.</li>
+      </ol>
+    </div>
+
+    <h2>Отложенный диплинк (приложения нет)</h2>
+    <div class="card">
+      <ol class="steps">
+        <li>Удалить приложение. Новая метка af_sub1 на каждую попытку.</li>
+        <li>Ссылка без незаполненных макросов ({google_aid}, {ios_ifa}, {logid}…) — в генераторе их нет.</li>
+        <li>«Открыть» здесь, в Safari или Chrome. Встроенный браузер мессенджера («Отправить себе») — отдельная проверка, после того как штатный сценарий заработал.</li>
+        <li>Стор → установка → первый запуск, всё в течение 15 минут после тапа.</li>
+        <li>iOS: на первом запуске сразу ответить на запрос отслеживания. SDK отправляет данные в AF только после ответа, а приложение ждёт ссылку 8 секунд — если замешкаться, может открыться главный экран.</li>
+        <li>Итог сверить в сырых данных AF по метке af_sub1: установка не органическая.</li>
+      </ol>
+    </div>
+  </section>
 </main>
 
 <script>
 (function () {
-  var KEY = 'link_tester_history_v1';
-  var MAX = 3;
-  var field = document.getElementById('url');
-  var msg = document.getElementById('msg');
-
-  var hl = document.getElementById('hl');
-
+  function $(id) { return document.getElementById(id); }
   function esc(t) { return t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
   // base?key=value&key=value#hash → тусклая база, пары с цветным фоном
@@ -112,16 +253,31 @@
     return out;
   }
 
-  function paint() { hl.innerHTML = highlight(field.value) + '\n'; hl.scrollTop = field.scrollTop; }
+  /* ---------- Вкладки ---------- */
+  function showTab() {
+    var gen = location.hash === '#gen';
+    $('panel-gen').hidden = !gen; $('panel-test').hidden = gen;
+    $('tab-gen').setAttribute('aria-selected', gen); $('tab-test').setAttribute('aria-selected', !gen);
+  }
+  window.addEventListener('hashchange', showTab);
+  showTab();
 
-  // Поле растёт по содержимому
-  function autosize() { field.style.height = 'auto'; field.style.height = Math.min(field.scrollHeight + 2, window.innerHeight * 0.5) + 'px'; paint(); }
-  field.addEventListener('input', function () { msg.textContent = ''; autosize(); });
-  field.addEventListener('scroll', function () { hl.scrollTop = field.scrollTop; });
-  window.addEventListener('resize', autosize);
+  /* ---------- Проверка ---------- */
+  var KEY = 'link_tester_history_v1';
+  var MAX = 3;
+  var field = $('url'), msg = $('msg'), hl = $('hl'), goBtn = $('go');
 
   function clean(s) { return (s || '').replace(/\s+/g, ''); } // ссылки при копировании часто рвутся переносами
   function isLink(s) { return /^[a-z][a-z0-9+.\-]*:\/\/\S+$/i.test(s) || /^[a-z][a-z0-9+.\-]*:\/\/$/i.test(s); }
+
+  function paint() { hl.innerHTML = highlight(field.value) + '\n'; hl.scrollTop = field.scrollTop; }
+  function syncGo() { var l = clean(field.value); goBtn.href = isLink(l) ? l : '#'; }
+
+  // Поле растёт по содержимому
+  function autosize() { field.style.height = 'auto'; field.style.height = Math.min(field.scrollHeight + 2, window.innerHeight * 0.5) + 'px'; paint(); syncGo(); }
+  field.addEventListener('input', function () { msg.textContent = ''; autosize(); });
+  field.addEventListener('scroll', function () { hl.scrollTop = field.scrollTop; });
+  window.addEventListener('resize', autosize);
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
   function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {} }
@@ -130,46 +286,63 @@
     var list = load().filter(function (x) { return x !== link; });
     list.unshift(link);
     save(list.slice(0, MAX));
-    renderHistory();
+    setTimeout(renderHistory, 0);
   }
 
-  function go(raw) {
+  function check(raw) {
     var link = clean(raw);
-    if (!link) { msg.textContent = 'Поле пустое'; field.focus(); return; }
-    if (!isLink(link)) { msg.textContent = 'Не похоже на ссылку: нужна схема, например https:// или app://'; return; }
-    field.value = link; autosize();
-    remember(link);
-    window.location.href = link;
+    if (!link) { msg.textContent = 'Поле пустое'; field.focus(); return null; }
+    if (!isLink(link)) { msg.textContent = 'Не похоже на ссылку: нужна схема, например https:// или app://'; return null; }
+    return link;
   }
 
-  document.getElementById('go').onclick = function () { go(field.value); };
+  // Никаких переходов из скрипта: только тап по настоящей <a href>, как по ссылке в объявлении/письме/посте.
+  // Universal Links и App Links срабатывают лишь от жеста пользователя; target="_blank" не ставим — по AF он ломает редирект.
 
-  document.getElementById('pasteGo').onclick = function () {
+  // «Перейти» — настоящая ссылка: браузер переходит сам, мы только запоминаем
+  goBtn.addEventListener('click', function (e) {
+    var link = check(field.value);
+    if (!link) { e.preventDefault(); return; }
+    if (field.value !== link) { field.value = link; autosize(); }
+    remember(link);
+  });
+
+  $('paste').onclick = function () {
     msg.textContent = '';
     if (!navigator.clipboard || !navigator.clipboard.readText) {
-      msg.textContent = 'Браузер не даёт прочитать буфер. Вставь ссылку в поле вручную и нажми «Перейти».';
+      msg.textContent = 'Браузер не даёт прочитать буфер. Вставь ссылку в поле вручную.';
       field.focus(); return;
     }
     navigator.clipboard.readText().then(function (text) {
       field.value = clean(text); autosize();
-      go(text);
+      if (check(text)) msg.textContent = '';
     }, function () {
-      msg.textContent = 'Нет доступа к буферу. Вставь ссылку в поле вручную и нажми «Перейти».';
+      msg.textContent = 'Нет доступа к буферу. Вставь ссылку в поле вручную.';
       field.focus();
     });
   };
 
-  field.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); go(field.value); } });
+  // Enter только убирает клавиатуру — переходить нужно тапом
+  field.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); field.blur(); } });
+
+  // «Отправить себе»: системное меню «Поделиться» → Telegram / VK / почта, там и тапать
+  function share(link) {
+    navigator.share({ url: link }).catch(function () {});
+  }
+  if (navigator.share) {
+    $('share').hidden = false;
+    $('share').onclick = function () { var link = check(field.value); if (link) share(link); };
+  }
 
   function renderHistory() {
-    var ul = document.getElementById('history');
+    var ul = $('history');
     var list = load();
     ul.innerHTML = '';
     if (!list.length) { var p = document.createElement('li'); p.className = 'empty'; p.textContent = 'Пока пусто'; ul.appendChild(p); return; }
     list.forEach(function (link) {
       var li = document.createElement('li');
       var a = document.createElement('a'); a.href = link; var sp = document.createElement('span'); sp.textContent = link; a.appendChild(sp);
-      a.onclick = function (e) { e.preventDefault(); go(link); };
+      a.addEventListener('click', function () { remember(link); }); // переходит сам браузер
       var b = document.createElement('button'); b.textContent = 'В поле';
       b.onclick = function () { field.value = link; autosize(); field.focus(); };
       li.appendChild(a); li.appendChild(b); ul.appendChild(li);
@@ -178,6 +351,138 @@
 
   renderHistory();
   autosize();
+
+  /* ---------- Генератор ---------- */
+  var APP = { android: 'com.yandex.mobile.realty', ios: 'id1020247568' };
+  var SCHEME = 'yandexrealty://';
+  var OL_DP = 'yandexrealty://realty.onelink.me'; // стандартный af_dp шаблона OKvM
+  var SITE_HOSTS = ['realty.yandex.ru', 'realty.ya.ru'];
+  var GKEY = 'link_tester_gen_v1';
+  var DEF = { mode: 'onelink', plat: 'android', domain: 'realty.onelink.me', tpl: 'OKvM', page: '',
+              dlv: true, afdp: false, force: true, rt: false, rw: '30d', pid: 'dev_test', c: 'link_test' };
+
+  function newTag() {
+    var d = new Date(), p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return 't' + p(d.getDate()) + p(d.getMonth() + 1) + '_' + p(d.getHours()) + p(d.getMinutes()) + p(d.getSeconds());
+  }
+
+  function radio(name) { var r = document.querySelector('input[name=' + name + ']:checked'); return r ? r.value : ''; }
+  function setRadio(name, v) { var r = document.querySelector('input[name=' + name + '][value="' + v + '"]'); if (r) r.checked = true; }
+
+  function state() {
+    return { mode: radio('mode'), plat: radio('plat'), domain: $('g-domain').value.trim(), tpl: $('g-tpl').value.trim(),
+             page: $('g-page').value.trim(), dlv: $('g-dlv').checked, afdp: $('g-afdp').checked, force: $('g-force').checked,
+             rt: $('g-rt').checked, rw: $('g-rw').value.trim(),
+             pid: $('g-pid').value.trim(), c: $('g-c').value.trim(), tag: $('g-tag').value.trim() };
+  }
+
+  function restore() {
+    var s = DEF;
+    try { var saved = JSON.parse(localStorage.getItem(GKEY)); if (saved) s = Object.assign({}, DEF, saved); } catch (e) {}
+    setRadio('mode', s.mode); setRadio('plat', s.plat);
+    $('g-domain').value = s.domain; $('g-tpl').value = s.tpl; $('g-page').value = s.page;
+    $('g-dlv').checked = s.dlv; $('g-afdp').checked = s.afdp; $('g-force').checked = s.force;
+    $('g-rt').checked = s.rt; $('g-rw').value = s.rw;
+    $('g-pid').value = s.pid; $('g-c').value = s.c; $('g-tag').value = newTag();
+  }
+
+  function persist(s) { var c = Object.assign({}, s); delete c.tag; try { localStorage.setItem(GKEY, JSON.stringify(c)); } catch (e) {} }
+
+  // Страница сайта → { url, path } или null
+  function parsePage(raw) {
+    if (!raw) return null;
+    var s = clean(raw);
+    if (!/^https?:\/\//i.test(s)) s = 'https://' + s;
+    try { var u = new URL(s); } catch (e) { return { bad: true }; }
+    return { url: u.href, host: u.host, rest: u.pathname + u.search, known: SITE_HOSTS.indexOf(u.host) >= 0 };
+  }
+
+  function build(s) {
+    var spl = s.mode === 'spl';
+    var page = parsePage(s.page);
+    var params = [];
+    params.push(['pid', s.pid || 'dev_test']);
+    params.push(['c', s.c || 'link_test']);
+    if (s.tag) params.push(['af_sub1', s.tag]);
+    if (s.rt) {
+      params.push(['is_retargeting', 'true']);
+      if (s.rw) params.push(['af_reengagement_window', s.rw]);
+    }
+    var dp = null;
+    if (s.afdp) dp = spl ? SCHEME + (page && !page.bad ? page.host + page.rest : '') : OL_DP;
+    if (dp) params.push(['af_dp', dp]);
+    if (s.dlv && page && !page.bad) params.push(['deep_link_value', page.url]);
+    if (s.force) params.push(['af_force_deeplink', 'true']);
+    var base = spl ? 'https://app.appsflyer.com/' + APP[s.plat] : 'https://' + (s.domain || 'realty.onelink.me') + '/' + (s.tpl || 'OKvM');
+    var q = params.map(function (p) { return p[0] + '=' + encodeURIComponent(p[1]); }).join('&');
+    return { url: base + '?' + q, page: page, dp: dp };
+  }
+
+  function warnings(s, r) {
+    var w = [], spl = s.mode === 'spl', ios = spl ? s.plat === 'ios' : true;
+    if (r.page && r.page.bad) w.push('Страница не похожа на адрес сайта.');
+    else if (r.page && !r.page.known) w.push('Домен страницы не ' + SITE_HOSTS.join(' / ') + ' — приложение может не узнать ссылку.');
+    if (!r.page && (s.dlv || (spl && s.afdp))) w.push('Страница не указана — приложение откроется на главном экране.');
+    if (spl && !s.afdp) w.push('В SPL без af_dp установленное приложение не откроется: AF отправит в стор, там «Открыть» — главный экран.');
+    if (!s.dlv) w.push('Без deep_link_value отложенный переход не сработает: приложение после установки читает только его.');
+    if (ios && !s.force && (spl ? s.afdp : true)) w.push('Без af_force_deeplink на iOS Safari не откроет приложение схемой' + (spl ? ' — уйдёт в App Store.' : ', если не сработает Universal Link.'));
+    if (!spl && s.domain && !/(^|\.)onelink\.me$/.test(s.domain)) w.push('Universal Links и App Links работают только на домене, заданном в шаблоне OneLink. Другой домен откроет приложение разве что схемой.');
+    var len = r.url.length; if (len > 2000) w.push('Ссылка длиннее 2000 символов (' + len + ') — AF такую не примет.');
+    return w;
+  }
+
+  function expectations(s, r) {
+    var spl = s.mode === 'spl', target = r.page && !r.page.bad ? 'нужная страница' : 'главный экран';
+    var deferredTarget = s.dlv && r.page && !r.page.bad ? 'нужная страница' : 'главный экран';
+    var items = [];
+    if (!spl) {
+      items.push(['Android, приложение есть', 'App Link открывает приложение сразу, без браузера → ' + (s.dlv ? target : 'главный экран') + '. Samsung и встроенные браузеры могут открыть схемой' + (s.afdp ? '' : ' (af_dp берётся из шаблона)') + '.']);
+      items.push(['iOS, приложение есть', 'Universal Link открывает приложение сразу → ' + (s.dlv ? target : 'главный экран') + '. Если не сработал — ' + (s.force ? 'окно «Открыть в приложении?» (схема).' : 'App Store.')]);
+      items.push(['Приложения нет', 'Стор → установка → первый запуск → ' + deferredTarget + ' (при условиях ниже).']);
+    } else if (s.plat === 'android') {
+      items.push(['Android, приложение есть', s.afdp ? 'AF открывает приложение схемой из af_dp → ' + target + '.' : 'Google Play, кнопка «Открыть» → главный экран.']);
+      items.push(['Android, приложения нет', 'Google Play → установка → первый запуск → ' + deferredTarget + ' (при условиях ниже).']);
+    } else {
+      items.push(['iOS, приложение есть', s.afdp ? (s.force ? 'Окно «Открыть в приложении?» → «Открыть» → ' + target + '.' : 'App Store, кнопка «Открыть» → главный экран (нет af_force_deeplink).') : 'App Store, кнопка «Открыть» → главный экран.']);
+      items.push(['iOS, приложения нет', 'App Store → установка → первый запуск → ' + deferredTarget + ' (при условиях ниже).']);
+    }
+    return items;
+  }
+
+  function renderGen() {
+    var s = state(), spl = s.mode === 'spl';
+    $('row-platform').hidden = !spl;
+    $('row-onelink').hidden = spl;
+    $('row-rw').hidden = !s.rt;
+    $('afdp-text').innerHTML = spl
+      ? 'af_dp — открыть установленное приложение схемой<small>В SPL только он открывает уже установленное приложение, сразу на странице (' + esc(SCHEME) + 'хост/путь). Без него — стор и главный экран. На отложенный переход после установки не влияет: там работает deep_link_value.</small>'
+      : 'af_dp — запасное открытие схемой<small>Подставит стандартный ' + esc(OL_DP) + '. Он уже задан в шаблоне, так что обычно не нужен. Страницу задаёт deep_link_value.</small>';
+    var r = build(s);
+    $('g-out').innerHTML = highlight(r.url);
+    $('g-open').href = r.url;
+    $('g-warn').innerHTML = warnings(s, r).map(function (t) { return '<div class="warn">' + esc(t) + '</div>'; }).join('');
+    $('g-expect').innerHTML = expectations(s, r).map(function (it) { return '<li><b>' + esc(it[0]) + '</b>' + esc(it[1]) + '</li>'; }).join('');
+    persist(s);
+    return r;
+  }
+
+  restore();
+  document.querySelectorAll('#panel-gen input').forEach(function (el) { el.addEventListener('input', renderGen); el.addEventListener('change', renderGen); });
+  // af_dp: в SPL без него приложение не открыть, в OneLink он уже в шаблоне — включаем/выключаем при смене режима
+  document.querySelectorAll('input[name=mode]').forEach(function (el) {
+    el.addEventListener('change', function () { $('g-afdp').checked = radio('mode') === 'spl'; renderGen(); });
+  });
+  $('g-newtag').onclick = function () { $('g-tag').value = newTag(); renderGen(); };
+  $('g-open').addEventListener('click', function () { remember($('g-open').href); });
+  $('g-copy').onclick = function () {
+    var url = $('g-open').href, btn = $('g-copy');
+    var done = function () { btn.textContent = 'Скопировано'; setTimeout(function () { btn.textContent = 'Копировать'; }, 1200); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(done, function () { btn.textContent = 'Не вышло'; });
+    else btn.textContent = 'Не вышло';
+  };
+  if (navigator.share) { $('g-share').hidden = false; $('g-share').onclick = function () { share($('g-open').href); }; }
+  $('g-totest').onclick =function () { field.value = $('g-open').href; location.hash = '#test'; autosize(); };
+  renderGen();
 })();
 </script>
 </body>
