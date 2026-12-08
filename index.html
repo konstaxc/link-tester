@@ -56,7 +56,6 @@
   button.primary, .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
   button:active, .btn:active { transform:scale(.98); }
   button.share { width:100%; margin-bottom:6px; }
-  #g-share[hidden] + #g-totest { grid-column:1 / -1; }
   .msg { min-height:20px; font-size:14px; color:var(--bad); margin:4px 0 0; }
   .hint { font-size:13px; color:var(--muted); margin:6px 0 0; }
   h2 { font-size:13px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; margin:22px 0 8px; }
@@ -193,10 +192,7 @@
       <a id="g-open" class="btn primary" href="#">Открыть</a>
       <button id="g-copy">Копировать</button>
     </div>
-    <div class="buttons" style="margin-top:0">
-      <button id="g-share" hidden>Отправить себе</button>
-      <button id="g-totest">В «Проверку»</button>
-    </div>
+    <button id="g-share" class="share" hidden>Отправить себе</button>
     <p class="hint">«Открыть» — настоящий тап по ссылке, как в объявлении в браузере. Для перехода из соцсети, мессенджера или письма — «Отправить себе» и тап по ссылке уже там.</p>
 
     <h2>Чего ждать</h2>
@@ -524,7 +520,6 @@
     else btn.textContent = 'Не вышло';
   };
   if (navigator.share) { $('g-share').hidden = false; $('g-share').onclick = function () { share($('g-open').href); }; }
-  $('g-totest').onclick =function () { field.value = $('g-open').href; location.hash = '#test'; autosize(); };
   renderGen();
 })();
 </script>
